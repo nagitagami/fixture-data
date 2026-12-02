@@ -51,6 +51,9 @@ body{margin:0;color:var(--fg);font:15px/1.4 -apple-system,"Hiragino Sans",sans-s
 .modes i{font-style:normal;color:var(--sub)}
 .sub{border-top:.5px solid var(--line);margin-top:12px;padding-top:10px;color:var(--sub);font-size:13px}
 .notes{color:var(--sub);font-size:13px;margin-top:4px}
+.cases{border-top:.5px solid var(--line);margin-top:12px;padding-top:10px}
+.cases label{display:inline-block;background:var(--lab);color:var(--labf);font-size:12px;border-radius:4px;padding:1px 7px}
+.cases ul{margin:4px 0 0;padding-left:18px;font-size:15px}
 </style>
 </head>
 <body>
@@ -149,12 +152,13 @@ function show(f, fromList) {
   let h = '';
   if (fromList) h += '<a class="back" id="back">‹ 候補に戻る</a>';
   h += '<div class="hd"><b>' + esc(disp(f.name)) + '</b><span>' + esc(disp(f.maker)) + '</span></div>';
-  h += '<div class="src">' + tag(f) + (f.company ? 'レンタル会社: ' + esc(f.company) : '') + '</div>';
+  h += '<div class="src">' + tag(f) + '</div>';
   const cells = main.concat(pw.length ? [['電源', pw.join(' / ')]] : []);
   if (cells.length) h += '<div class="main">' + cells.map(x =>
     '<div><label>' + x[0] + '</label><p' + (x[1].length > 9 ? ' class="s"' : '') + '>' + esc(x[1]) + '</p></div>').join('') + '</div>';
   if (f.modes.length) h += '<div class="modes">' + f.modes.map(m =>
     '<span>' + esc(m[0] || '') + (m[1] ? ' <i>' + esc(m[1]) + 'ch</i>' : '') + '</span>').join('') + '</div>';
+  if (f.cases && f.cases.length) h += '<div class="cases"><label>ケース</label><ul>' + f.cases.map(c => '<li>' + esc(c) + '</li>').join('') + '</ul></div>';
   if (sub.length) h += '<div class="sub">' + sub.map(x => x[0] + ' ' + esc(x[1])).join(' · ') + '</div>';
   if (f.notes.length) h += '<div class="notes">備考: ' + f.notes.map(esc).join(' / ') + '</div>';
   if (f.img) h += '<div class="ph" id="ph">読込中…</div>';
