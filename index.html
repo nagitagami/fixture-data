@@ -65,7 +65,7 @@ body{margin:0;color:var(--fg);font:15px/1.4 -apple-system,"Hiragino Sans",sans-s
 <script>
 // Apps Script（v2 API）のデプロイURL。秘密値ではないのでここに書いてよい
 const API = 'https://script.google.com/macros/s/__DEPLOY_ID__/exec';
-const LABEL = { tbs: 'TBS器材(公式)', rental: '他社器材(非公式)' };
+const LABEL = { tbs: 'TBS(公式)', rental: '他社(非公式)' };
 
 // URL例: .../#key=<KEY>&q=300 （#以降はサーバーに送られない）
 const H = new URLSearchParams(location.hash.slice(1));
