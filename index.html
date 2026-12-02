@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2c2c2e" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="灯体情報">
+<meta name="robots" content="noindex">
+<title>灯体情報</title>
+<style>
+:root{--bg:#fff;--fg:#111;--sub:#8e8e93;--line:#e2e2e0;--box:#3a3a3d;--ph:#d8d8d6;--lab:#3a3a3d;--labf:#fff;--tbs:#1f9d55;--tbsf:#fff;--rent:#ffcc00;--rentf:#3a2e00}
+@media(prefers-color-scheme:dark){:root{--bg:#2c2c2e;--fg:#f2f2f7;--sub:#a1a1a6;--line:#48484a;--box:#8e8e93;--ph:#48484a;--lab:#e5e5ea;--labf:#2c2c2e;--tbs:#30b467;--tbsf:#fff}}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--fg);font:15px/1.4 -apple-system,"Hiragino Sans",sans-serif;-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#bar{position:sticky;top:0;z-index:2;background:var(--bg);padding:6px}
+#box{display:flex;align-items:center;gap:8px;height:44px;border:1.5px solid var(--box);border-radius:12px;padding:0 6px 0 12px}
+#box svg{flex-shrink:0;stroke:var(--box)}
+#q{flex:1;min-width:0;height:100%;border:0;outline:none;background:none;font-size:17px;color:var(--fg);padding:0}
+#q::placeholder{color:var(--sub)}
+#q::-webkit-search-cancel-button{display:none}
+#clr{width:32px;height:32px;border:0;background:none;color:var(--sub);font-size:18px;padding:0}
+#card{padding:10px 14px 24px}
+.msg{color:var(--sub);margin:4px 0}
+.t{display:inline-block;font-size:10.5px;font-weight:600;border-radius:5px;padding:2px 6px;white-space:nowrap;line-height:1.3}
+.t.tbs{background:var(--tbs);color:var(--tbsf)}
+.t.rental{background:var(--rent);color:var(--rentf)}
+.cand{list-style:none;margin:0;padding:0}
+.cand li{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:.5px solid var(--line);font-size:17px}
+.cand li:last-child{border-bottom:0}
+.cand li .m{margin-left:auto;color:var(--sub);font-size:13px;white-space:nowrap}
+.back{color:var(--sub);font-size:14px;display:inline-block;margin-bottom:6px}
+.hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
+.hd b{font-size:22px;font-weight:500;line-height:1.25}
+.hd span{color:var(--sub);font-size:13px;white-space:nowrap}
+.src{margin-bottom:12px;color:var(--sub);font-size:13px}
+.src .t{margin-right:6px}
+.ph{border:.5px solid var(--ph);border-radius:10px;height:34vh;display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--sub);font-size:13px;margin:14px 0 0}
+.ph img{max-width:100%;max-height:100%;object-fit:contain}
+.ph.big{height:auto;min-height:34vh}
+.ph.big img{max-height:none;width:100%}
+.main{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.main div{min-width:0}
+.main label{display:inline-block;background:var(--lab);color:var(--labf);font-size:12px;border-radius:4px;padding:1px 7px}
+.main p{margin:3px 0 0;font-size:20px;line-height:1.25;word-break:break-word}
+.main p.s{font-size:16px}
+.modes{border-top:.5px solid var(--line);margin-top:14px;padding-top:10px;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:17px}
+.modes i{font-style:normal;color:var(--sub)}
+.sub{border-top:.5px solid var(--line);margin-top:12px;padding-top:10px;color:var(--sub);font-size:13px}
+.notes{color:var(--sub);font-size:13px;margin-top:4px}
+</style>
+</head>
+<body>
+<form id="bar" onsubmit="event.preventDefault();document.getElementById('q').blur()">
+  <div id="box">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M21 21l-6-6"/></svg>
+    <input id="q" type="search" placeholder="灯体名・メーカー（例: 300）" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <button id="clr" type="button" aria-label="クリア">✕</button>
+  </div>
+</form>
+<div id="card"><p class="msg">読み込み中…</p></div>
+<script>
+// Apps Script（v2 API）のデプロイURL。秘密値ではないのでここに書いてよい
+const API = 'https://script.google.com/macros/s/__DEPLOY_ID__/exec';
+const LABEL = { tbs: 'TBS器材(公式)', rental: '他社器材(非公式)' };
+
+// URL例: .../#key=<KEY>&q=300 （#以降はサーバーに送られない）
+const H = new URLSearchParams(location.hash.slice(1));
+const QS = new URLSearchParams(location.search);
+const KEY = H.get('key') || '';
+const Q0 = H.get('q') || QS.get('q') || '';
+
+let DATA = [], lastHits = null, cur = null;
+const imgCache = {};
+const $ = id => document.getElementById(id);
+const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s\-_・\/\\.,*()（）\[\]]/g, '');
+const disp = s => String(s || '').normalize('NFKC');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const val = v => String(v || '').trim();
+const unit = (v, u) => { v = val(v); return !v ? '' : /\d$/.test(v) ? v + u : v; };
+const amp = v => {
+  v = val(v);
+  if (!v || v === '0') return '';
+  return /^[\d.]+$/.test(v) ? (+parseFloat(v).toFixed(2)) + 'A' : v;
+};
+const power = notes => {
+  const out = [];
+  notes.forEach(n => (n.match(/直\s*[:：]\s*[^\s　]+|D-[^\s　]+|平行-[^\s　]+/g) || []).forEach(m => out.push(m)));
+  return out;
+};
+const tag = f => '<span class="t ' + f.src + '">' + LABEL[f.src] + '</span>';
+const msg = t => { cur = null; $('card').innerHTML = '<p class="msg">' + esc(t) + '</p>'; };
+
+function api(params) {
+  const u = API + '?' + new URLSearchParams(Object.assign({ key: KEY }, params));
+  return fetch(u).then(r => r.json()).then(d => { if (d.error) throw new Error(d.error); return d; });
+}
+
+if (!KEY) msg('URLにキーがありません');
+else api({ a: 'data' })
+  .then(d => {
+    DATA = d.fixtures;
+    DATA.forEach(f => { f.k = norm(f.name); f.mk = norm(f.maker); });
+    $('q').value = Q0;
+    search();
+  })
+  .catch(e => msg('読み込みに失敗しました: ' + e.message));
+
+$('q').addEventListener('input', search);
+$('clr').addEventListener('click', () => { $('q').value = ''; search(); $('q').focus(); });
+
+function search() {
+  const k = norm($('q').value);
+  lastHits = null;
+  if (!k) return msg(DATA.length + '件の灯体から検索できます');
+  const hits = DATA.filter(f => f.k.includes(k) || f.mk.includes(k));
+  if (!hits.length) return msg('該当なし');
+  const exact = hits.filter(f => f.k === k);
+  if (exact.length === 1 || hits.length === 1) return show(exact[0] || hits[0], false);
+  list(hits);
+}
+
+function list(hits) {
+  cur = null;
+  lastHits = hits;
+  $('card').innerHTML = '<ul class="cand">' + hits.map((f, i) =>
+    '<li data-i="' + i + '">' + esc(disp(f.name)) + '<span class="m">' + esc(disp(f.maker)) + '</span>' + tag(f) + '</li>').join('') + '</ul>';
+  $('card').querySelectorAll('li').forEach(li =>
+    li.addEventListener('click', () => show(hits[+li.dataset.i], true)));
+  window.scrollTo(0, 0);
+}
+
+function show(f, fromList) {
+  cur = f;
+  const s = f.spec;
+  const main = [
+    ['重量', unit(s.weight, 'kg')], ['消費電力', unit(s.power, 'W')],
+    ['100V', amp(s.a100)], ['200V', amp(s.a200)], ['LAMP', unit(s.lamp, 'W')]
+  ].filter(x => x[1]);
+  const pw = power(f.notes);
+  const sub = [
+    ['Beam', unit(s.beam, '°')], ['Pan', unit(s.pan, '°')], ['Tilt', unit(s.tilt, '°')],
+    ['RDM', val(s.rdm)], ['LampLife', unit(s.life, 'H')]
+  ].filter(x => x[1]);
+
+  let h = '';
+  if (fromList) h += '<a class="back" id="back">‹ 候補に戻る</a>';
+  h += '<div class="hd"><b>' + esc(disp(f.name)) + '</b><span>' + esc(disp(f.maker)) + '</span></div>';
+  h += '<div class="src">' + tag(f) + (f.company ? 'レンタル会社: ' + esc(f.company) : '') + '</div>';
+  const cells = main.concat(pw.length ? [['電源', pw.join(' / ')]] : []);
+  if (cells.length) h += '<div class="main">' + cells.map(x =>
+    '<div><label>' + x[0] + '</label><p' + (x[1].length > 9 ? ' class="s"' : '') + '>' + esc(x[1]) + '</p></div>').join('') + '</div>';
+  if (f.modes.length) h += '<div class="modes">' + f.modes.map(m =>
+    '<span>' + esc(m[0] || '') + (m[1] ? ' <i>' + esc(m[1]) + 'ch</i>' : '') + '</span>').join('') + '</div>';
+  if (sub.length) h += '<div class="sub">' + sub.map(x => x[0] + ' ' + esc(x[1])).join(' · ') + '</div>';
+  if (f.notes.length) h += '<div class="notes">備考: ' + f.notes.map(esc).join(' / ') + '</div>';
+  if (f.img) h += '<div class="ph" id="ph">読込中…</div>';
+  $('card').innerHTML = h;
+  window.scrollTo(0, 0);
+
+  if (fromList) { const hits = lastHits; $('back').addEventListener('click', () => list(hits)); }
+  if (f.img) {
+    $('ph').addEventListener('click', () => $('ph').classList.toggle('big'));
+    loadImg(f);
+  }
+}
+
+function loadImg(f) {
+  const ck = f.src + ':' + f.name;
+  const set = u => {
+    if (cur !== f) return;
+    if (u) $('ph').innerHTML = '<img src="' + u + '" alt="">';
+    else $('ph').remove();
+  };
+  if (ck in imgCache) return set(imgCache[ck]);
+  api({ a: 'img', src: f.src, name: f.name })
+    .then(d => { imgCache[ck] = d.img; set(d.img); })
+    .catch(() => set(null));
+}
+</script>
+</body>
+</html>
