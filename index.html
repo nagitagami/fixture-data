@@ -71,10 +71,16 @@ const API = 'https://script.google.com/macros/s/AKfycbybhBC4ni9H613JcN_eFLnOBKJq
 const LABEL = { tbs: 'TBS(公式)', rental: '他社(非公式)' };
 
 // URL例: .../#key=<KEY>&q=300 （#以降はサーバーに送られない）
-const H = new URLSearchParams(location.hash.slice(1));
-const QS = new URLSearchParams(location.search);
-const KEY = H.get('key') || '';
-const Q0 = H.get('q') || QS.get('q') || '';
+// URLSearchParams は「+」を空白に変えてしまうため手動で取り出す
+const param = (src, name) => {
+  const m = src.match(new RegExp('(?:^|[#?&])' + name + '=([^&]*)'));
+  if (!m) return '';
+  let v = m[1];
+  for (let i = 0; i < 3 && /%[0-9a-f]{2}/i.test(v); i++) { try { v = decodeURIComponent(v); } catch (e) { break; } }
+  return v.trim();
+};
+const KEY = param(location.hash, 'key') || param(location.search, 'key');
+const Q0 = param(location.hash, 'q') || param(location.search, 'q');
 
 let DATA = [], lastHits = null, cur = null;
 const imgCache = {};
@@ -110,7 +116,10 @@ else api({ a: 'data' })
     $('q').value = Q0;
     search();
   })
-  .catch(e => msg('読み込みに失敗しました: ' + e.message));
+  .catch(e => msg(/^unauthorized/.test(e.message)
+    ? (e.message === 'unauthorized:nokey' ? 'Apps Script側にKEYが登録されていません'
+      : 'キーが一致しません（このページが受け取ったキー: ' + KEY.length + '文字）')
+    : '読み込みに失敗しました: ' + e.message));
 
 $('q').addEventListener('input', search);
 $('clr').addEventListener('click', () => { $('q').value = ''; search(); $('q').focus(); });
