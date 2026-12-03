@@ -54,6 +54,9 @@ body{margin:0;color:var(--fg);font:15px/1.4 -apple-system,"Hiragino Sans",sans-s
 .cases{border-top:.5px solid var(--line);margin-top:12px;padding-top:10px}
 .cases label{display:inline-block;background:var(--lab);color:var(--labf);font-size:12px;border-radius:4px;padding:1px 7px}
 .cases ul{margin:4px 0 0;padding-left:18px;font-size:15px}
+.cases .co{margin-top:8px}
+.cases .co b{font-size:14px;font-weight:600}
+.cases .co ul{margin-top:2px}
 </style>
 </head>
 <body>
@@ -145,6 +148,21 @@ function list(hits) {
   window.scrollTo(0, 0);
 }
 
+// ケース: 「社名：内容」の行は社名ごとにまとめて見出し表示（1セル内の改行も1件として扱う）
+function casesHtml(list) {
+  const groups = [], loose = [];
+  list.flatMap(c => String(c).split(/\n/)).map(s => s.trim()).filter(Boolean).forEach(s => {
+    const m = s.match(/^([^：:]{1,20})[：:]\s*(.+)$/);
+    if (!m) { loose.push(s); return; }
+    let g = groups.find(x => x[0] === m[1]);
+    if (!g) groups.push(g = [m[1], []]);
+    g[1].push(m[2]);
+  });
+  const ul = a => '<ul>' + a.map(c => '<li>' + esc(c) + '</li>').join('') + '</ul>';
+  return '<div class="cases"><label>ケース</label>' + (loose.length ? ul(loose) : '') +
+    groups.map(g => '<div class="co"><b>' + esc(g[0]) + '</b>' + ul(g[1]) + '</div>').join('') + '</div>';
+}
+
 function show(f, fromList) {
   cur = f;
   const s = f.spec;
@@ -167,7 +185,7 @@ function show(f, fromList) {
     '<div><label>' + x[0] + '</label><p' + (x[1].length > 9 ? ' class="s"' : '') + '>' + esc(x[1]) + '</p></div>').join('') + '</div>';
   if (f.modes.length) h += '<div class="modes">' + f.modes.map(m =>
     '<span>' + esc(m[0] || '') + (m[1] ? ' <i>' + esc(m[1]) + 'ch</i>' : '') + '</span>').join('') + '</div>';
-  if (f.cases && f.cases.length) h += '<div class="cases"><label>ケース</label><ul>' + f.cases.map(c => '<li>' + esc(c) + '</li>').join('') + '</ul></div>';
+  if (f.cases && f.cases.length) h += casesHtml(f.cases);
   if (sub.length) h += '<div class="sub">' + sub.map(x => x[0] + ' ' + esc(x[1])).join(' · ') + '</div>';
   if (f.notes.length) h += '<div class="notes">備考: ' + f.notes.map(esc).join(' / ') + '</div>';
   if (f.img) h += '<div class="ph" id="ph">読込中…</div>';
