@@ -57,6 +57,32 @@ body{margin:0;color:var(--fg);font:15px/1.4 -apple-system,"Hiragino Sans",sans-s
 .cases .co{margin-top:8px}
 .cases .co b{font-size:14px;font-weight:600}
 .cases .co ul{margin-top:2px}
+/* 追加依頼・管理者ページ */
+.btn{display:block;width:100%;height:46px;border-radius:12px;border:0;font:600 16px -apple-system,"Hiragino Sans",sans-serif;margin-top:12px;cursor:pointer}
+.btn.pri{background:var(--rent);color:var(--rentf)}
+.btn.ghost{background:none;color:var(--sub);border:1px solid var(--line)}
+.btn:disabled{opacity:.5}
+.hint{color:var(--sub);font-size:12px;margin:8px 0 0}
+#count{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#dim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:5}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-radius:18px 18px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px rgba(0,0,0,.3)}
+@media(prefers-color-scheme:dark){#sheet{background:#1f1f21}}
+#sheet h3{margin:0 0 2px;font-size:18px}
+.fl{font-size:12px;color:var(--sub);margin:12px 0 4px}
+.fi{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;background:none;color:var(--fg);outline:none}
+.fi:focus{border-color:#0a84ff}
+.ok{background:#1d3a26;color:#8fe3a8;border-radius:10px;padding:10px 12px;font-size:14px;margin:4px 0 10px}
+.err{color:#ff6b6b;font-size:13px;margin-top:8px}
+.adm h2{font-size:20px;margin:4px 0 0}
+.sec{font-size:12px;color:var(--sub);margin:16px 0 2px}
+.rq{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:.5px solid var(--line)}
+.rq .n{font-size:16px}.rq .m{font-size:12px;color:var(--sub)}
+.chip{margin-left:auto;font-size:11px;font-weight:600;border-radius:6px;padding:3px 8px;white-space:nowrap}
+.c-wait{background:#ffcc00;color:#3a2e00}.c-todo{background:var(--line);color:var(--sub)}.c-done{background:#1f9d55;color:#fff}.c-no{background:#d9534f;color:#fff}
+.cd{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;cursor:pointer}
+.cd.on{border:1.5px solid var(--tbs)}
+.cd .n{font-size:17px}.cd .m,.cd .s{font-size:13px;color:var(--sub)}
+.cd a{color:#0a84ff;font-size:13px}
 </style>
 </head>
 <body>
@@ -153,9 +179,9 @@ $('clr').addEventListener('click', () => { $('q').value = ''; search(); $('q').f
 function search() {
   const k = norm($('q').value);
   lastHits = null;
-  if (!k) return msg(DATA.length + '件の灯体から検索できます');
+  if (!k) { msg(DATA.length + '件の灯体から検索できます'); const c = $('card').firstChild; c.id = 'count'; bindLongPress(c); return; }
   const hits = DATA.filter(f => f.k.includes(k) || f.mk.includes(k));
-  if (!hits.length) return msg('該当なし');
+  if (!hits.length) return noHit($('q').value.trim());
   const exact = hits.filter(f => f.k === k);
   if (exact.length === 1 || hits.length === 1) return show(exact[0] || hits[0], false);
   list(hits);
@@ -233,6 +259,171 @@ function loadImg(f) {
   api({ a: 'img', src: f.src, name: f.name })
     .then(d => { imgCache[ck] = d.img; set(d.img); })
     .catch(() => set(null));
+}
+// ===== 追加の依頼 =====
+const sheet = html => {
+  closeSheet();
+  document.body.insertAdjacentHTML('beforeend', '<div id="dim"></div><div id="sheet">' + html + '</div>');
+  $('dim').addEventListener('click', closeSheet);
+};
+const closeSheet = () => { ['dim', 'sheet'].forEach(id => $(id) && $(id).remove()); };
+function noHit(q) {
+  cur = null;
+  $('card').innerHTML = '<p class="msg">「' + esc(q) + '」に一致する灯体はありません</p>' +
+    '<button class="btn pri" id="reqb">＋ この灯体をリクエスト</button>';
+  $('reqb').addEventListener('click', () => openRequest(q));
+}
+function openRequest(q) {
+  sheet('<h3>灯体をリクエスト</h3><p class="hint" style="margin:0">スペルが曖昧でも候補を探します。</p>' +
+    '<div class="fl">メーカー</div><input class="fi" id="rm" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+    '<div class="fl">灯体名</div><input class="fi" id="rn" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+    '<div class="fl">メモ（任意）</div><input class="fi" id="rmemo" autocomplete="off" placeholder="例: 〇〇さん（社名）よりレンタル">' +
+    '<div class="err" id="rerr"></div><button class="btn pri" id="rsend">リクエストする</button><button class="btn ghost" id="rcancel">キャンセル</button>');
+  $('rn').value = q;
+  $('rcancel').addEventListener('click', closeSheet);
+  $('rsend').addEventListener('click', () => {
+    const name = $('rn').value.trim();
+    if (!name) { $('rerr').textContent = '灯体名を入力してください'; return; }
+    $('rsend').disabled = true;
+    api({ a: 'request', maker: $('rm').value.trim(), name: name, memo: $('rmemo').value.trim() })
+      .then(() => {
+        closeSheet();
+        $('card').insertAdjacentHTML('afterbegin', '<div class="ok">✓ リクエストしました</div>');
+        const b = $('reqb'); if (b) b.remove();
+      })
+      .catch(e => { $('rsend').disabled = false; $('rerr').textContent = '送信できませんでした: ' + e.message; });
+  });
+}
+
+// ===== 管理者ページ（件数の文字を2秒長押し → パスキー）=====
+function bindLongPress(el) {
+  let t = null;
+  const start = () => { t = setTimeout(() => { t = null; openAdmin(); }, 2000); };
+  const stop = () => { if (t) clearTimeout(t); t = null; };
+  el.addEventListener('touchstart', start, { passive: true });
+  el.addEventListener('mousedown', start);
+  ['touchend', 'touchmove', 'touchcancel', 'mouseup', 'mouseleave'].forEach(ev => el.addEventListener(ev, stop));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+const TOK = 'fixture-v2-admin';
+const b64u = buf => btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+function getTok() {
+  try { const t = JSON.parse(localStorage.getItem(TOK) || 'null'); return t && t.exp > Date.now() ? t.tok : ''; } catch (e) { return ''; }
+}
+function setTok(tok) { try { localStorage.setItem(TOK, JSON.stringify({ tok: tok, exp: Date.now() + 11.5 * 3600e3 })); } catch (e) {} }
+function adminApi(params) {
+  return api(Object.assign({ tok: getTok() }, params)).catch(e => {
+    if (e.message === 'login') { localStorage.removeItem(TOK); openAdmin(); }
+    throw e;
+  });
+}
+function openAdmin() {
+  if (getTok()) return adminList();
+  api({ a: 'chal' }).then(d => d.registered ? passkeyLogin(d.chal) : passkeySetup(d.chal))
+    .catch(e => alertSheet('管理者ページを開けません: ' + e.message));
+}
+function alertSheet(t) { sheet('<p>' + esc(t) + '</p><button class="btn ghost" id="sx">閉じる</button>'); $('sx').addEventListener('click', closeSheet); }
+function passkeyLogin(chal) {
+  navigator.credentials.get({ publicKey: { challenge: unb64u(chal), rpId: location.hostname, userVerification: 'required', timeout: 60000 } })
+    .then(c => api({ a: 'login', id: b64u(c.rawId), cdj: b64u(c.response.clientDataJSON), ad: b64u(c.response.authenticatorData), sig: b64u(c.response.signature) }))
+    .then(d => { setTok(d.tok); adminList(); })
+    .catch(e => { if (e.name !== 'NotAllowedError') alertSheet('サインインできませんでした: ' + e.message); });
+}
+function passkeySetup(chal) {
+  sheet('<h3>パスキーの登録（初回のみ）</h3><p class="hint" style="margin:0">Apps Script に設定した登録用コードを入力してください。</p>' +
+    '<div class="fl">登録用コード</div><input class="fi" id="sc" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+    '<div class="err" id="serr"></div><button class="btn pri" id="sgo">Face ID で登録</button><button class="btn ghost" id="scx">キャンセル</button>');
+  $('scx').addEventListener('click', closeSheet);
+  $('sgo').addEventListener('click', () => {
+    const code = $('sc').value.trim();
+    if (!code) return;
+    navigator.credentials.create({ publicKey: {
+      challenge: unb64u(chal), rp: { name: '灯体情報', id: location.hostname },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'fixture-admin', displayName: '灯体情報 管理者' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+      authenticatorSelection: { residentKey: 'required', userVerification: 'required' }, timeout: 60000 } })
+      .then(c => {
+        if (!c.response.getPublicKey) throw new Error('この端末は未対応です');
+        return api({ a: 'reg', code: code, id: b64u(c.rawId), pub: b64u(c.response.getPublicKey()), cdj: b64u(c.response.clientDataJSON) });
+      })
+      .then(d => { setTok(d.tok); closeSheet(); adminList(); })
+      .catch(e => { $('serr').textContent = '登録できませんでした: ' + e.message; });
+  });
+}
+const STATE = { '未処理': 'c-wait', '確認待ち': 'c-wait', '調査待ち': 'c-todo', '再調査': 'c-todo', '追加済み': 'c-done', '追加なし': 'c-no', '却下': 'c-no' };
+function adminList() {
+  closeSheet();
+  cur = null;
+  $('bar').style.display = 'none';
+  $('card').innerHTML = '<p class="msg">読み込み中…</p>';
+  adminApi({ a: 'list' }).then(d => {
+    const rs = d.requests;
+    const grp = [['新しいリクエスト', r => r.state === '未処理'], ['候補の確認待ち', r => r.state === '確認待ち'], ['調査中', r => r.state === '調査待ち' || r.state === '再調査'], ['完了', r => /追加済み|追加なし|却下/.test(r.state)]];
+    let h = '<div class="adm"><a class="back" id="aback">‹ 検索に戻る</a><h2>依頼一覧</h2>';
+    grp.forEach(g => {
+      const a = rs.filter(g[1]);
+      if (!a.length) return;
+      h += '<div class="sec">' + g[0] + '</div>' + a.map(r =>
+        '<div class="rq" data-id="' + esc(r.id) + '"><div><div class="n">' + esc([r.maker, r.name].filter(Boolean).join(' / ')) + '</div>' +
+        '<div class="m">' + esc([r.date, r.state === '確認待ち' ? '候補' + r.cands.length + '件' : r.note, r.memo].filter(Boolean).join(' ・ ')) + '</div></div>' +
+        '<span class="chip ' + (STATE[r.state] || 'c-todo') + '">' + esc(r.state === '未処理' ? '承認待ち' : r.state === '調査待ち' ? '調査中' : r.state) + (/未処理|確認待ち/.test(r.state) ? ' ›' : '') + '</span></div>').join('');
+    });
+    if (!rs.length) h += '<p class="msg">依頼はありません</p>';
+    $('card').innerHTML = h + '</div>';
+    $('aback').addEventListener('click', leaveAdmin);
+    $('card').querySelectorAll('.rq').forEach(el => {
+      const r = rs.find(x => x.id === el.dataset.id);
+      if (r.state === '確認待ち') el.addEventListener('click', () => adminDetail(r));
+      if (r.state === '未処理') el.addEventListener('click', () => adminJudge(r));
+    });
+  }).catch(e => { if (e.message !== 'login') $('card').innerHTML = '<p class="msg">読み込めません: ' + esc(e.message) + '</p>'; });
+}
+function leaveAdmin() { $('bar').style.display = ''; search(); }
+function adminJudge(r) {
+  sheet('<h3>' + esc([r.maker, r.name].filter(Boolean).join(' / ')) + '</h3><p class="hint" style="margin:0">' + esc([r.date, r.memo].filter(Boolean).join(' ・ ')) + '</p>' +
+    '<div class="err" id="jerr"></div><button class="btn pri" id="jok">承認（調査に回す）</button><button class="btn ghost" id="jng">却下</button><button class="btn ghost" id="jcx">閉じる</button>');
+  $('jcx').addEventListener('click', closeSheet);
+  const go = ok => { $('jok').disabled = $('jng').disabled = true;
+    adminApi({ a: 'judge', id: r.id, ok: ok ? '1' : '0' }).then(adminList)
+      .catch(e => { $('jok').disabled = $('jng').disabled = false; $('jerr').textContent = e.message; }); };
+  $('jok').addEventListener('click', () => go(true));
+  $('jng').addEventListener('click', () => go(false));
+}
+function adminDetail(r) {
+  let sel = 0;
+  let h = '<div class="adm"><a class="back" id="dback">‹ 依頼一覧</a>' +
+    '<div class="m" style="color:var(--sub);font-size:13px">依頼: <b style="color:var(--fg);font-size:17px;font-weight:500">' + esc([r.maker, r.name].filter(Boolean).join(' / ')) + '</b>' +
+    (r.memo ? '<br>メモ: ' + esc(r.memo) : '') + '</div>';
+  h += r.cands.map((c, i) => '<div class="cd' + (i ? '' : ' on') + '" data-i="' + i + '"><div class="n">' + esc(c.name) + '</div><div class="m">' + esc(c.maker) + '</div>' +
+    (c.summary ? '<div class="s">' + esc(c.summary) + '</div>' : '') + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">公式ページを開く ›</a>' : '') + '</div>').join('');
+  h += '<div class="err" id="derr"></div><button class="btn pri" id="dok">この機種を追加 <span class="t rental">他社(非公式)</span></button>' +
+    '<button class="btn ghost" id="dng">どれでもない（メモして再調査）</button></div>';
+  $('card').innerHTML = h;
+  window.scrollTo(0, 0);
+  $('dback').addEventListener('click', adminList);
+  $('card').querySelectorAll('.cd').forEach(el => el.addEventListener('click', e => {
+    if (e.target.tagName === 'A') return;
+    sel = +el.dataset.i;
+    $('card').querySelectorAll('.cd').forEach(x => x.classList.toggle('on', x === el));
+  }));
+  $('dok').addEventListener('click', () => {
+    $('dok').disabled = true;
+    adminApi({ a: 'approve', id: r.id, idx: sel })
+      .then(() => api({ a: 'data' }).then(d => { saveStored(d.fixtures); setData(d.fixtures); }).catch(() => {}))
+      .then(adminList)
+      .catch(e => { $('dok').disabled = false; $('derr').textContent = '追加できませんでした: ' + e.message; });
+  });
+  $('dng').addEventListener('click', () => {
+    sheet('<h3>どれでもない</h3><div class="fl">メモ（ヒントがあれば）</div><input class="fi" id="nm" autocomplete="off">' +
+      '<button class="btn pri" id="ngo">再調査を依頼</button><button class="btn ghost" id="ncx">キャンセル</button>');
+    $('ncx').addEventListener('click', closeSheet);
+    $('ngo').addEventListener('click', () => {
+      $('ngo').disabled = true;
+      adminApi({ a: 'reject', id: r.id, memo: $('nm').value.trim() }).then(adminList)
+        .catch(e => { $('ngo').disabled = false; alertSheet('送信できませんでした: ' + e.message); });
+    });
+  });
 }
 </script>
 </body>
