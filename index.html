@@ -111,18 +111,41 @@ function api(params) {
   return fetch(u).then(r => r.json()).then(d => { if (d.error) throw new Error(d.error); return d; });
 }
 
+// 前回のデータを端末に1件だけ保存（毎回上書き）し、起動直後はそれで表示→裏で最新に差し替える
+const STORE = 'fixture-v2-data';
+function setData(list) {
+  DATA = list;
+  DATA.forEach(f => { f.k = norm(f.name); f.mk = norm(f.maker); });
+}
+function loadStored() {
+  try { const d = JSON.parse(localStorage.getItem(STORE) || 'null'); return d && Array.isArray(d.fixtures) ? d.fixtures : null; }
+  catch (e) { return null; }
+}
+function saveStored(list) {
+  try { localStorage.setItem(STORE, JSON.stringify({ t: Date.now(), fixtures: list })); } catch (e) {}
+}
+
 if (!KEY) msg('URLにキーがありません');
-else api({ a: 'data' })
-  .then(d => {
-    DATA = d.fixtures;
-    DATA.forEach(f => { f.k = norm(f.name); f.mk = norm(f.maker); });
-    $('q').value = Q0;
-    search();
-  })
-  .catch(e => msg(/^unauthorized/.test(e.message)
-    ? (e.message === 'unauthorized:nokey' ? 'Apps Script側にKEYが登録されていません'
-      : 'キーが一致しません（このページが受け取ったキー: ' + KEY.length + '文字）')
-    : '読み込みに失敗しました: ' + e.message));
+else {
+  const stored = loadStored();
+  if (stored) { setData(stored); $('q').value = Q0; search(); }
+  api({ a: 'data' })
+    .then(d => {
+      saveStored(d.fixtures);
+      setData(d.fixtures);
+      if (!stored) { $('q').value = Q0; search(); }
+      else if (!cur && !lastHits) search(); // 件数表示・該当なし表示のときだけ更新（閲覧中の画面は動かさない）
+    })
+    .catch(e => {
+      const auth = /^unauthorized/.test(e.message);
+      if (auth) { try { localStorage.removeItem(STORE); } catch (x) {} }
+      else if (stored) return; // 通信失敗時は保存データのまま使う
+      msg(auth
+        ? (e.message === 'unauthorized:nokey' ? 'Apps Script側にKEYが登録されていません'
+          : 'キーが一致しません（このページが受け取ったキー: ' + KEY.length + '文字）')
+        : '読み込みに失敗しました: ' + e.message);
+    });
+}
 
 $('q').addEventListener('input', search);
 $('clr').addEventListener('click', () => { $('q').value = ''; search(); $('q').focus(); });
