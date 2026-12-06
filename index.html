@@ -295,14 +295,16 @@ function openRequest(q) {
   });
 }
 
-// ===== 管理者ページ（件数の文字を2秒長押し → パスキー）=====
+// ===== 管理者ページ（件数の文字を1.2秒長押し → パスキー）=====
 function bindLongPress(el) {
-  let t = null;
-  const start = () => { t = setTimeout(() => { t = null; openAdmin(); }, 2000); };
+  let t = null, x0 = 0, y0 = 0;
+  el.style.cssText += ';-webkit-user-select:none;user-select:none;-webkit-touch-callout:none';
+  const start = (x, y) => { stop(); x0 = x; y0 = y; t = setTimeout(() => { t = null; openAdmin(); }, 1200); };
   const stop = () => { if (t) clearTimeout(t); t = null; };
-  el.addEventListener('touchstart', start, { passive: true });
-  el.addEventListener('mousedown', start);
-  ['touchend', 'touchmove', 'touchcancel', 'mouseup', 'mouseleave'].forEach(ev => el.addEventListener(ev, stop));
+  el.addEventListener('touchstart', e => { const p = e.touches[0]; start(p.clientX, p.clientY); }, { passive: true });
+  el.addEventListener('touchmove', e => { const p = e.touches[0]; if (Math.hypot(p.clientX - x0, p.clientY - y0) > 10) stop(); }, { passive: true });
+  el.addEventListener('mousedown', e => start(e.clientX, e.clientY));
+  ['touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(ev => el.addEventListener(ev, stop));
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
 const TOK = 'fixture-v2-admin';
