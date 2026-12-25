@@ -83,6 +83,8 @@ body{margin:0;color:var(--fg);font:15px/1.4 -apple-system,"Hiragino Sans",sans-s
 .cd.on{border:1.5px solid var(--tbs)}
 .cd .n{font-size:17px}.cd .m,.cd .s{font-size:13px;color:var(--sub)}
 .cd a{color:#0a84ff;font-size:13px}
+.cp{margin:8px 0;font-size:12px;color:var(--sub)}
+.cp img{display:block;max-width:100%;max-height:200px;margin:0 auto;border-radius:8px;background:#fff}
 </style>
 </head>
 <body>
@@ -398,12 +400,20 @@ function adminDetail(r) {
     '<div class="m" style="color:var(--sub);font-size:13px">依頼: <b style="color:var(--fg);font-size:17px;font-weight:500">' + esc([r.maker, r.name].filter(Boolean).join(' / ')) + '</b>' +
     (r.memo ? '<br>メモ: ' + esc(r.memo) : '') + '</div>';
   h += r.cands.map((c, i) => '<div class="cd' + (i ? '' : ' on') + '" data-i="' + i + '"><div class="n">' + esc(c.name) + '</div><div class="m">' + esc(c.maker) + '</div>' +
+    '<div class="cp">' + (c.photo ? '写真を読み込み中…' : '写真なし') + '</div>' +
     (c.summary ? '<div class="s">' + esc(c.summary) + '</div>' : '') + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">公式ページを開く ›</a>' : '') + '</div>').join('');
   h += '<div class="err" id="derr"></div><button class="btn pri" id="dok">この機種を追加 <span class="t rental">他社(非公式)</span></button>' +
     '<button class="btn ghost" id="dng">どれでもない（メモして再調査）</button></div>';
   $('card').innerHTML = h;
   window.scrollTo(0, 0);
   $('dback').addEventListener('click', adminList);
+  const cps = $('card').querySelectorAll('.cp');
+  r.cands.forEach((c, i) => {
+    if (!c.photo) return;
+    adminApi({ a: 'photo', id: r.id, idx: i })
+      .then(d => { cps[i].innerHTML = '<img src="' + esc(d.img) + '" alt="">'; })
+      .catch(() => { cps[i].textContent = '写真を取得できません（写真なしで追加されます）'; });
+  });
   $('card').querySelectorAll('.cd').forEach(el => el.addEventListener('click', e => {
     if (e.target.tagName === 'A') return;
     sel = +el.dataset.i;
